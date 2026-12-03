@@ -1,0 +1,38 @@
+erDiagram
+    USERS ||--o{ TICKETS : submits
+    USERS o|--o{ TICKETS : "assigned employee"
+    SUPPORT_GROUPS o|--o{ TICKETS : "assigned group"
+    TICKETS ||--o{ TICKET_HISTORY : has
+    USERS o|--o{ TICKET_HISTORY : changes
+
+    USERS {
+        uuid user_id PK
+    }
+    SUPPORT_GROUPS {
+        uuid support_group_id PK
+        text name
+    }
+    TICKETS {
+        uuid ticket_id PK
+        uuid submitted_by_user_id FK
+        text content
+        varchar priority
+        varchar status
+        uuid assigned_user_id FK
+        uuid assigned_group_id FK
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    TICKET_HISTORY {
+        uuid ticket_history_id PK
+        uuid ticket_id FK
+        uuid changed_by_user_id FK
+        varchar change_type
+        varchar old_status
+        varchar new_status
+        uuid old_assigned_user_id
+        uuid new_assigned_user_id
+        uuid old_assigned_group_id
+        uuid new_assigned_group_id
+        timestamptz changed_at
+    }
