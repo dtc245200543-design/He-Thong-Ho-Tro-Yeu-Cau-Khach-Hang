@@ -1,5 +1,7 @@
 using CustomerSupport.SupportApi.Persistence;
 using CustomerSupport.SupportApi.Persistence.Entities;
+using CustomerSupport.SupportApi.Messaging;
+using CustomerSupport.Contracts.Events;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +14,14 @@ namespace CustomerSupport.SupportApi.Tests;
 internal sealed class SupportApiFactory : WebApplicationFactory<Program>
 {
     private readonly string databaseName = Guid.NewGuid().ToString();
+    private readonly RecordingTicketCreatedPublisher publisher;
+
+    public SupportApiFactory(bool publisherFails = false)
+    {
+        publisher = new RecordingTicketCreatedPublisher(publisherFails);
+    }
+
+    public RecordingTicketCreatedPublisher Publisher => publisher;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -27,6 +37,9 @@ internal sealed class SupportApiFactory : WebApplicationFactory<Program>
             services.RemoveAll<SupportDbContext>();
             services.AddDbContext<SupportDbContext>(options =>
                 options.UseInMemoryDatabase(databaseName));
+            services.RemoveAll<ITicketCreatedPublisher>();
+            services.AddSingleton(publisher);
+            services.AddSingleton<ITicketCreatedPublisher>(publisher);
         });
     }
 
@@ -58,5 +71,26 @@ internal sealed class SupportApiFactory : WebApplicationFactory<Program>
             UpdatedAt = DateTimeOffset.UtcNow
         });
         await dbContext.SaveChangesAsync();
+    }
+}
+
+internal sealed class RecordingTicketCreatedPublisher(bool fails) : ITicketCreatedPublisher
+{
+    private readonly List<TicketCreatedEvent> messages = [];
+
+    public IReadOnlyList<TicketCreatedEvent> Messages => messages;
+
+    public Task PublishAsync(TicketCreatedEvent message, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (fails)
+        {
+            throw new RabbitMqPublishException(
+                "RabbitMQ did not confirm the ticket-created message.",
+                new IOException("Broker is unavailable."));
+        }
+
+        messages.Add(message);
+        return Task.CompletedTask;
     }
 }

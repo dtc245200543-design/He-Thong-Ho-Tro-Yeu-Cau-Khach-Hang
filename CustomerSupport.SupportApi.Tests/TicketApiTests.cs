@@ -42,6 +42,13 @@ public sealed class TicketApiTests
         Assert.Single(created.History);
         Assert.Equal("Created", created.History[0].ChangeType);
         Assert.Equal($"/tickets/{created.TicketId}", createResponse.Headers.Location?.OriginalString);
+        var publishedMessage = Assert.Single(factory.Publisher.Messages);
+        Assert.Equal(created.TicketId, publishedMessage.TicketId);
+        Assert.Equal(submitterId, publishedMessage.SubmittedByUserId);
+        Assert.Equal(created.Content, publishedMessage.Content);
+        Assert.Equal(created.Priority, publishedMessage.Priority);
+        Assert.Equal(created.CreatedAt, publishedMessage.CreatedAt);
+        Assert.Equal("New", publishedMessage.Status);
 
         var list = await client.GetFromJsonAsync<List<TicketSummaryResponse>>("/tickets", JsonOptions);
         Assert.NotNull(list);
@@ -203,6 +210,32 @@ public sealed class TicketApiTests
             $"/tickets/{ticketId}/status",
             new PatchTicketStatusRequest { Status = "Resolved" });
         Assert.Equal(HttpStatusCode.NotFound, patchResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task ReturnsServiceUnavailableIfMessagePublishingFailsAfterSavingTicket()
+    {
+        var submitterId = Guid.NewGuid();
+        using var factory = new SupportApiFactory(publisherFails: true);
+        await factory.SeedUsersAsync(submitterId);
+        using var client = factory.CreateClient();
+
+        using var response = await client.PostAsJsonAsync(
+            "/tickets",
+            new CreateTicketRequest
+            {
+                SubmittedByUserId = submitterId,
+                Content = "Request",
+                Priority = "Normal"
+            });
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Empty(factory.Publisher.Messages);
+        var storedTickets = await client.GetFromJsonAsync<List<TicketSummaryResponse>>(
+            "/tickets",
+            JsonOptions);
+        Assert.NotNull(storedTickets);
+        Assert.Single(storedTickets);
     }
 
     [Fact]

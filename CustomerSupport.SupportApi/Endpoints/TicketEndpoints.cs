@@ -20,7 +20,8 @@ public static class TicketEndpoints
         .WithSummary("Create a support ticket")
         .WithDescription("Creates a new, unassigned ticket with status New.")
         .ProducesProblem(StatusCodes.Status400BadRequest)
-        .ProducesProblem(StatusCodes.Status409Conflict);
+        .ProducesProblem(StatusCodes.Status409Conflict)
+        .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
         app.MapGet("/tickets", async Task<Ok<IReadOnlyList<TicketSummaryResponse>>> (
             ITicketService tickets,

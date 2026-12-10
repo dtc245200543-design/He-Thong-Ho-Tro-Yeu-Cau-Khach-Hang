@@ -1,4 +1,5 @@
 using CustomerSupport.SupportApi.Services;
+using CustomerSupport.SupportApi.Messaging;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -30,6 +31,10 @@ public sealed class ApiExceptionHandler(
                 StatusCodes.Status409Conflict,
                 "Assignment required",
                 "A ticket must have an assignee before it can have an assigned status."),
+            RabbitMqPublishException => (
+                StatusCodes.Status503ServiceUnavailable,
+                "Message broker unavailable",
+                "The ticket was saved, but delivery to RabbitMQ could not be confirmed."),
             DbUpdateException
             {
                 InnerException: PostgresException

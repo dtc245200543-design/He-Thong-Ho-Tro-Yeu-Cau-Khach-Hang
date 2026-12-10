@@ -1,11 +1,15 @@
+using CustomerSupport.Contracts.Events;
 using CustomerSupport.SupportApi.Contracts;
+using CustomerSupport.SupportApi.Messaging;
 using CustomerSupport.SupportApi.Persistence;
 using CustomerSupport.SupportApi.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace CustomerSupport.SupportApi.Services;
 
-public sealed class TicketService(SupportDbContext dbContext) : ITicketService
+public sealed class TicketService(
+    SupportDbContext dbContext,
+    ITicketCreatedPublisher ticketCreatedPublisher) : ITicketService
 {
     public async Task<TicketDetailResponse> CreateAsync(
         CreateTicketRequest request,
@@ -41,6 +45,16 @@ public sealed class TicketService(SupportDbContext dbContext) : ITicketService
 
         dbContext.Tickets.Add(ticket);
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        await ticketCreatedPublisher.PublishAsync(
+            new TicketCreatedEvent(
+                ticket.TicketId,
+                ticket.SubmittedByUserId,
+                ticket.Content,
+                ticket.Priority,
+                nameof(TicketStatus.New),
+                ticket.CreatedAt),
+            cancellationToken);
 
         return ToDetailResponse(ticket);
     }

@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using CustomerSupport.SupportApi.Endpoints;
+using CustomerSupport.SupportApi.Messaging;
 using CustomerSupport.SupportApi.Middleware;
 using CustomerSupport.SupportApi.Persistence;
 using CustomerSupport.SupportApi.Services;
@@ -13,6 +14,7 @@ var connectionString = builder.Configuration.GetConnectionString("SupportDatabas
 
 builder.Services.AddDbContext<SupportDbContext>(options =>
     options.UseNpgsql(connectionString));
+builder.Services.AddSingleton<ITicketCreatedPublisher, RabbitMqTicketCreatedPublisher>();
 builder.Services.AddScoped<ITicketService, TicketService>();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddProblemDetails();
