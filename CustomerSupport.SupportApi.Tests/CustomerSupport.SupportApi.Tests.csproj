@@ -16,6 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\CustomerSupport.AssignmentWorker\CustomerSupport.AssignmentWorker.csproj" />
     <ProjectReference Include="..\CustomerSupport.SupportApi\CustomerSupport.SupportApi.csproj" />
   </ItemGroup>
 
