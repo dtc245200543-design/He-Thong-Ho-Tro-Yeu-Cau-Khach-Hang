@@ -15,7 +15,7 @@ Configure `ConnectionStrings__RabbitMq` with an AMQP or AMQPS URI through the en
 
 ## Notification handling
 
-The processor validates the event contract and creates a `TicketNotification` with deduplicated user recipients and the assigned group target. This phase registers a logging dispatcher so the consume/notification processing path is observable and testable. Delivery to connected clients is intentionally implemented in Phase 8 through SignalR.
+The processor validates the event contract and creates a `TicketNotification` with deduplicated user recipients and the assigned group target. Phase 7 initially registered a logging dispatcher so the consume/notification processing path was observable and testable; Phase 8 replaces it with the SignalR dispatcher for delivery to connected clients.
 
 ## Run and verify
 
