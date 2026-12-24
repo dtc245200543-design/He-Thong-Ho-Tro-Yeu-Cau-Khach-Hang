@@ -39,6 +39,15 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 var app = builder.Build();
 
+using (var scope = app.Services.CreateScope())
+{
+    var dbContext = scope.ServiceProvider.GetRequiredService<SupportDbContext>();
+    if (dbContext.Database.IsRelational())
+    {
+        await dbContext.Database.MigrateAsync();
+    }
+}
+
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
@@ -49,6 +58,7 @@ if (app.Environment.IsDevelopment())
 
 app.MapTickets();
 app.MapClientIdentity();
+app.MapGet("/health", () => TypedResults.Ok()).WithName("Health");
 
 app.Run();
 

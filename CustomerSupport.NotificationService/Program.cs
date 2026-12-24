@@ -64,6 +64,7 @@ public class Program
         var app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();
+        app.MapGet("/health", () => Results.Ok()).WithName("Health");
         app.MapHub<TicketNotificationsHub>("/hubs/ticket-notifications")
             .RequireAuthorization();
         await app.RunAsync();
