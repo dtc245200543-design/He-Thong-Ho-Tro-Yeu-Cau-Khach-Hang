@@ -3,7 +3,10 @@ using CustomerSupport.SupportApi.Endpoints;
 using CustomerSupport.SupportApi.Messaging;
 using CustomerSupport.SupportApi.Middleware;
 using CustomerSupport.SupportApi.Persistence;
+using CustomerSupport.SupportApi.Persistence.Entities;
 using CustomerSupport.SupportApi.Services;
+using CustomerSupport.Contracts.Security;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -11,11 +14,18 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("SupportDatabase")
     ?? throw new InvalidOperationException(
         "Connection string 'SupportDatabase' is required. Set ConnectionStrings__SupportDatabase.");
+var jwtOptions = JwtOptions.FromValues(
+    builder.Configuration["Authentication:Issuer"],
+    builder.Configuration["Authentication:Audience"],
+    builder.Configuration["Authentication:SigningKey"]);
 
 builder.Services.AddDbContext<SupportDbContext>(options =>
     options.UseNpgsql(connectionString));
 builder.Services.AddSingleton<ITicketCreatedPublisher, RabbitMqTicketCreatedPublisher>();
 builder.Services.AddScoped<ITicketService, TicketService>();
+builder.Services.AddSingleton(jwtOptions);
+builder.Services.AddScoped<ClientIdentityService>();
+builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
@@ -34,6 +44,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapTickets();
+app.MapClientIdentity();
 
 app.Run();
 

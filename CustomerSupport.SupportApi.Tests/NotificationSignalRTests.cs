@@ -1,23 +1,36 @@
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Text.Encodings.Web;
+using CustomerSupport.Contracts.Security;
 using CustomerSupport.NotificationService.Hubs;
 using CustomerSupport.NotificationService.Notifications;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
 
 namespace CustomerSupport.SupportApi.Tests;
 
 public sealed class NotificationSignalRTests(NotificationServiceFactory factory)
     : IClassFixture<NotificationServiceFactory>
 {
+    [Fact]
+    public async Task RejectsAnonymousHubConnections()
+    {
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            "/hubs/ticket-notifications/negotiate?negotiateVersion=1");
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
     [Fact]
     public async Task SendsTicketNotificationsOnlyToUserAndSupportGroupRecipients()
     {
@@ -89,15 +102,39 @@ public sealed class NotificationSignalRTests(NotificationServiceFactory factory)
                 {
                     options.Transports = HttpTransportType.LongPolling;
                     options.HttpMessageHandlerFactory = _ => factory.Server.CreateHandler();
-                    options.Headers["X-Test-User"] = userId.ToString("D");
-                    if (supportGroupId is not null)
-                    {
-                        options.Headers["X-Test-Support-Group"] =
-                            supportGroupId.Value.ToString("D");
-                    }
+                    options.AccessTokenProvider = () =>
+                        Task.FromResult<string?>(CreateTestToken(userId, supportGroupId));
                 })
             .Build();
         return connection;
+    }
+
+    private static string CreateTestToken(Guid userId, Guid? supportGroupId)
+    {
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, userId.ToString("D"))
+        };
+        if (supportGroupId is { } groupId)
+        {
+            claims.Add(new Claim(
+                TicketNotificationsHub.SupportGroupClaimType,
+                groupId.ToString("D")));
+        }
+
+        var jwtOptions = JwtOptions.FromValues(
+            "CustomerSupport.Tests",
+            "CustomerSupport.Tests.Client",
+            "test-only-signing-key-that-is-long-enough");
+        var token = new JwtSecurityToken(
+            issuer: jwtOptions.Issuer,
+            audience: jwtOptions.Audience,
+            claims: claims,
+            expires: DateTime.UtcNow.AddMinutes(5),
+            signingCredentials: new SigningCredentials(
+                new SymmetricSecurityKey(jwtOptions.GetSigningKeyBytes()),
+                SecurityAlgorithms.HmacSha256));
+        return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
     private static TaskCompletionSource<TicketNotification> CaptureNotification(
@@ -128,50 +165,10 @@ public sealed class NotificationServiceFactory
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("NotificationService:RunRabbitMqConsumer", "false");
-        builder.ConfigureTestServices(services =>
-        {
-            services.AddAuthentication(options =>
-            {
-                options.DefaultAuthenticateScheme = TestAuthenticationHandler.SchemeName;
-                options.DefaultChallengeScheme = TestAuthenticationHandler.SchemeName;
-            }).AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>(
-                TestAuthenticationHandler.SchemeName,
-                _ => { });
-        });
-    }
-}
-
-public sealed class TestAuthenticationHandler(
-    IOptionsMonitor<AuthenticationSchemeOptions> options,
-    ILoggerFactory logger,
-    UrlEncoder encoder)
-    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
-{
-    public const string SchemeName = "NotificationTest";
-
-    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
-    {
-        var userId = Request.Headers["X-Test-User"].ToString();
-        if (!Guid.TryParse(userId, out var parsedUserId))
-        {
-            return Task.FromResult(AuthenticateResult.NoResult());
-        }
-
-        var claims = new List<Claim>
-        {
-            new(ClaimTypes.NameIdentifier, parsedUserId.ToString("D"))
-        };
-        var supportGroupId = Request.Headers["X-Test-Support-Group"].ToString();
-        if (Guid.TryParse(supportGroupId, out var parsedGroupId))
-        {
-            claims.Add(new Claim(
-                TicketNotificationsHub.SupportGroupClaimType,
-                parsedGroupId.ToString("D")));
-        }
-
-        var identity = new ClaimsIdentity(claims, SchemeName);
-        var principal = new ClaimsPrincipal(identity);
-        var ticket = new AuthenticationTicket(principal, SchemeName);
-        return Task.FromResult(AuthenticateResult.Success(ticket));
+        builder.UseSetting("Authentication:Issuer", "CustomerSupport.Tests");
+        builder.UseSetting("Authentication:Audience", "CustomerSupport.Tests.Client");
+        builder.UseSetting(
+            "Authentication:SigningKey",
+            "test-only-signing-key-that-is-long-enough");
     }
 }

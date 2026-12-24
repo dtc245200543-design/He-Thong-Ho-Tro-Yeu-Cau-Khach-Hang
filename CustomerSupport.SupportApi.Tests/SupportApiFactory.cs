@@ -29,6 +29,11 @@ internal sealed class SupportApiFactory : WebApplicationFactory<Program>
         builder.UseSetting(
             "ConnectionStrings:SupportDatabase",
             "Host=localhost;Database=customersupport_tests;Username=test");
+        builder.UseSetting("Authentication:Issuer", "CustomerSupport.Tests");
+        builder.UseSetting("Authentication:Audience", "CustomerSupport.Tests.Client");
+        builder.UseSetting(
+            "Authentication:SigningKey",
+            "test-only-signing-key-that-is-long-enough");
 
         builder.ConfigureServices(services =>
         {

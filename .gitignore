@@ -14,3 +14,6 @@
 .env
 .env.*
 !.env.example
+CustomerSupport.ClientWebApp/node_modules/
+CustomerSupport.ClientWebApp/dist/
+CustomerSupport.ClientWebApp/tsconfig.tsbuildinfo

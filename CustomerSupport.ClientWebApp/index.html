@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#123b46" />
+    <meta
+      name="description"
+      content="Tạo và theo dõi các yêu cầu hỗ trợ khách hàng."
+    />
+    <title>CustomerSupport | Yêu cầu hỗ trợ</title>
+  </head>
+  <body>
+    <main class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="CustomerSupport trang chủ">
+          <span class="brand-mark" aria-hidden="true">CS</span>
+          <span>CustomerSupport</span>
+        </a>
+        <div id="realtime-status" class="connection-status" role="status">
+          Chưa đăng nhập
+        </div>
+      </header>
+
+      <section id="auth-view" class="auth-layout">
+        <div class="intro">
+          <p class="eyebrow">HỖ TRỢ KHÁCH HÀNG</p>
+          <h1>Mọi yêu cầu của bạn, luôn trong tầm theo dõi.</h1>
+          <p>
+            Gửi yêu cầu hỗ trợ và xem cập nhật trạng thái từ nhóm phụ trách theo
+            thời gian thực.
+          </p>
+        </div>
+        <form id="auth-form" class="panel auth-panel">
+          <div class="auth-tabs" role="group" aria-label="Chọn hình thức truy cập">
+            <button id="login-mode" class="tab active" type="button">Đăng nhập</button>
+            <button id="register-mode" class="tab" type="button">Tạo tài khoản</button>
+          </div>
+          <h2 id="auth-heading">Chào mừng bạn trở lại</h2>
+          <label for="email">Email</label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            autocomplete="email"
+            maxlength="254"
+            required
+          />
+          <label for="password">Mật khẩu</label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            minlength="12"
+            maxlength="256"
+            required
+          />
+          <p id="auth-help" class="field-help">
+            Mật khẩu cần có ít nhất 12 ký tự.
+          </p>
+          <button id="auth-submit" class="button primary full-width" type="submit">
+            Đăng nhập
+          </button>
+          <p id="auth-error" class="message error" role="alert" hidden></p>
+        </form>
+      </section>
+
+      <section id="workspace-view" hidden>
+        <div class="welcome-row">
+          <div>
+            <p class="eyebrow">KHÔNG GIAN CỦA BẠN</p>
+            <h1>Yêu cầu hỗ trợ</h1>
+            <p class="muted">Theo dõi tiến độ và phản hồi mới nhất.</p>
+          </div>
+          <button id="logout" class="button secondary" type="button">
+            Đăng xuất
+          </button>
+        </div>
+
+        <div class="workspace-grid">
+          <div class="main-column">
+            <section class="panel create-panel">
+              <div class="section-heading">
+                <div>
+                  <p class="eyebrow">BẮT ĐẦU TỪ ĐÂY</p>
+                  <h2>Tạo yêu cầu mới</h2>
+                </div>
+              </div>
+              <form id="ticket-form">
+                <label for="content">Bạn cần chúng tôi hỗ trợ điều gì?</label>
+                <textarea
+                  id="content"
+                  name="content"
+                  rows="4"
+                  maxlength="4000"
+                  placeholder="Mô tả vấn đề hoặc câu hỏi của bạn..."
+                  required
+                ></textarea>
+                <div class="form-footer">
+                  <div class="priority-field">
+                    <label for="priority">Mức độ ưu tiên</label>
+                    <select id="priority" name="priority">
+                      <option value="Normal">Bình thường</option>
+                      <option value="High">Cao</option>
+                      <option value="Urgent">Khẩn cấp</option>
+                    </select>
+                  </div>
+                  <button class="button primary" type="submit">Gửi yêu cầu</button>
+                </div>
+                <p id="ticket-form-message" class="message" role="status" hidden></p>
+              </form>
+            </section>
+
+            <section class="ticket-section">
+              <div class="section-heading">
+                <div>
+                  <p class="eyebrow">CẬP NHẬT MỚI NHẤT</p>
+                  <h2>Yêu cầu của tôi</h2>
+                </div>
+                <button id="refresh-tickets" class="button text-button" type="button">
+                  Làm mới
+                </button>
+              </div>
+              <p id="list-message" class="message" role="status" hidden></p>
+              <div id="ticket-list" class="ticket-list"></div>
+            </section>
+          </div>
+
+          <aside id="ticket-detail" class="panel detail-panel" aria-live="polite">
+            <div class="empty-detail">
+              <span class="empty-icon" aria-hidden="true">↗</span>
+              <h2>Chi tiết yêu cầu</h2>
+              <p>Chọn một yêu cầu để xem thông tin và lịch sử cập nhật.</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

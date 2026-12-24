@@ -13,5 +13,13 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(user => user.UserId)
             .HasColumnName("user_id")
             .ValueGeneratedOnAdd();
+        builder.Property(user => user.Email)
+            .HasColumnName("email")
+            .HasMaxLength(254);
+        builder.Property(user => user.PasswordHash)
+            .HasColumnName("password_hash");
+        builder.HasIndex(user => user.Email)
+            .IsUnique()
+            .HasFilter("email IS NOT NULL");
     }
 }
