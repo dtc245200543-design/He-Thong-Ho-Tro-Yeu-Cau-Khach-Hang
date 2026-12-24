@@ -16,6 +16,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using RabbitMQ.Client;
 using WorkerRabbitMqTopology = CustomerSupport.AssignmentWorker.Messaging.RabbitMqTopology;
+using WorkerTicketChangedPublisher = CustomerSupport.AssignmentWorker.Assignment.ITicketChangedPublisher;
 
 namespace CustomerSupport.SupportApi.Tests;
 
@@ -47,9 +48,9 @@ public sealed class AssignmentWorkerIntegrationTests
                 ["ConnectionStrings:RabbitMq"] = rabbitMqUri
             })
             .Build();
-        await using var ticketCreatedPublisher = new RabbitMqTicketCreatedPublisher(
+        await using var ticketCreatedPublisher = new RabbitMqTicketEventPublisher(
             configuration,
-            NullLogger<RabbitMqTicketCreatedPublisher>.Instance);
+            NullLogger<RabbitMqTicketEventPublisher>.Instance);
         var rabbitMqFactory = new ConnectionFactory { Uri = new Uri(rabbitMqUri) };
         await using var rabbitMqConnection = await rabbitMqFactory.CreateConnectionAsync();
         await using var changedEventChannel = await rabbitMqConnection.CreateChannelAsync();
@@ -75,7 +76,9 @@ public sealed class AssignmentWorkerIntegrationTests
         });
         workerBuilder.Services.AddDbContextFactory<AssignmentDbContext>(
             options => options.UseNpgsql(databaseConnectionString));
-        workerBuilder.Services.AddSingleton<ITicketChangedPublisher, RabbitMqTicketChangedPublisher>();
+        workerBuilder.Services.AddSingleton<
+            WorkerTicketChangedPublisher,
+            RabbitMqTicketChangedPublisher>();
         workerBuilder.Services.AddSingleton<TicketAssignmentProcessor>();
         workerBuilder.Services.AddHostedService<RabbitMqTicketCreatedConsumer>();
 
@@ -83,7 +86,10 @@ public sealed class AssignmentWorkerIntegrationTests
         try
         {
             await workerHost.StartAsync();
-            var ticketService = new TicketService(apiDbContext, ticketCreatedPublisher);
+            var ticketService = new TicketService(
+                apiDbContext,
+                ticketCreatedPublisher,
+                new RecordingTicketCreatedPublisher(fails: false));
             var createdTicket = await ticketService.CreateAsync(
                 new CreateTicketRequest
                 {

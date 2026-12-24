@@ -34,7 +34,7 @@ public sealed class ApiExceptionHandler(
             RabbitMqPublishException => (
                 StatusCodes.Status503ServiceUnavailable,
                 "Message broker unavailable",
-                "The ticket was saved, but delivery to RabbitMQ could not be confirmed."),
+                "The ticket was saved, but its event could not be delivered to RabbitMQ."),
             DbUpdateException
             {
                 InnerException: PostgresException

@@ -9,7 +9,8 @@ namespace CustomerSupport.SupportApi.Services;
 
 public sealed class TicketService(
     SupportDbContext dbContext,
-    ITicketCreatedPublisher ticketCreatedPublisher) : ITicketService
+    ITicketCreatedPublisher ticketCreatedPublisher,
+    ITicketChangedPublisher ticketChangedPublisher) : ITicketService
 {
     public async Task<TicketDetailResponse> CreateAsync(
         CreateTicketRequest request,
@@ -143,6 +144,15 @@ public sealed class TicketService(
             });
 
             await dbContext.SaveChangesAsync(cancellationToken);
+            await ticketChangedPublisher.PublishAsync(
+                new TicketChangedEvent(
+                    ticket.TicketId,
+                    ticket.SubmittedByUserId,
+                    status.ToString(),
+                    ticket.AssignedUserId,
+                    ticket.AssignedGroupId,
+                    now),
+                cancellationToken);
         }
 
         return ToDetailResponse(ticket);

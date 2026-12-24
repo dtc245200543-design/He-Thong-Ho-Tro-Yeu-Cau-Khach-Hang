@@ -43,8 +43,10 @@ internal sealed class SupportApiFactory : WebApplicationFactory<Program>
             services.AddDbContext<SupportDbContext>(options =>
                 options.UseInMemoryDatabase(databaseName));
             services.RemoveAll<ITicketCreatedPublisher>();
+            services.RemoveAll<ITicketChangedPublisher>();
             services.AddSingleton(publisher);
             services.AddSingleton<ITicketCreatedPublisher>(publisher);
+            services.AddSingleton<ITicketChangedPublisher>(publisher);
         });
     }
 
@@ -79,11 +81,15 @@ internal sealed class SupportApiFactory : WebApplicationFactory<Program>
     }
 }
 
-internal sealed class RecordingTicketCreatedPublisher(bool fails) : ITicketCreatedPublisher
+internal sealed class RecordingTicketCreatedPublisher(bool fails)
+    : ITicketCreatedPublisher, ITicketChangedPublisher
 {
     private readonly List<TicketCreatedEvent> messages = [];
+    private readonly List<TicketChangedEvent> changedMessages = [];
 
     public IReadOnlyList<TicketCreatedEvent> Messages => messages;
+
+    public IReadOnlyList<TicketChangedEvent> ChangedMessages => changedMessages;
 
     public Task PublishAsync(TicketCreatedEvent message, CancellationToken cancellationToken)
     {
@@ -96,6 +102,20 @@ internal sealed class RecordingTicketCreatedPublisher(bool fails) : ITicketCreat
         }
 
         messages.Add(message);
+        return Task.CompletedTask;
+    }
+
+    public Task PublishAsync(TicketChangedEvent message, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (fails)
+        {
+            throw new RabbitMqPublishException(
+                "RabbitMQ did not confirm the ticket-changed message.",
+                new IOException("Broker is unavailable."));
+        }
+
+        changedMessages.Add(message);
         return Task.CompletedTask;
     }
 }

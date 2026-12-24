@@ -4,9 +4,10 @@ using RabbitMQ.Client;
 
 namespace CustomerSupport.SupportApi.Messaging;
 
-public sealed class RabbitMqTicketCreatedPublisher(
+public sealed class RabbitMqTicketEventPublisher(
     IConfiguration configuration,
-    ILogger<RabbitMqTicketCreatedPublisher> logger) : ITicketCreatedPublisher, IAsyncDisposable
+    ILogger<RabbitMqTicketEventPublisher> logger)
+    : ITicketCreatedPublisher, ITicketChangedPublisher, IAsyncDisposable
 {
     private static readonly JsonSerializerOptions JsonOptions =
         new(JsonSerializerDefaults.Web);
@@ -19,6 +20,30 @@ public sealed class RabbitMqTicketCreatedPublisher(
         TicketCreatedEvent message,
         CancellationToken cancellationToken)
     {
+        await PublishAsync(
+            message.TicketId,
+            RabbitMqTopology.TicketCreatedRoutingKey,
+            message,
+            cancellationToken);
+    }
+
+    public async Task PublishAsync(
+        TicketChangedEvent message,
+        CancellationToken cancellationToken)
+    {
+        await PublishAsync(
+            message.TicketId,
+            RabbitMqTopology.TicketChangedRoutingKey,
+            message,
+            cancellationToken);
+    }
+
+    private async Task PublishAsync<TEvent>(
+        Guid ticketId,
+        string routingKey,
+        TEvent message,
+        CancellationToken cancellationToken)
+    {
         var body = JsonSerializer.SerializeToUtf8Bytes(message, JsonOptions);
         await publishLock.WaitAsync(cancellationToken);
 
@@ -29,22 +54,23 @@ public sealed class RabbitMqTicketCreatedPublisher(
             var properties = new BasicProperties
             {
                 ContentType = "application/json",
-                MessageId = message.TicketId.ToString("D"),
+                MessageId = ticketId.ToString("D"),
                 Persistent = true,
-                Type = RabbitMqTopology.TicketCreatedRoutingKey
+                Type = routingKey
             };
 
             await channel!.BasicPublishAsync(
                 exchange: RabbitMqTopology.Exchange,
-                routingKey: RabbitMqTopology.TicketCreatedRoutingKey,
+                routingKey: routingKey,
                 mandatory: true,
                 basicProperties: properties,
                 body: body,
                 cancellationToken: cancellationToken);
 
             logger.LogInformation(
-                "RabbitMQ confirmed ticket-created event for ticket {TicketId}.",
-                message.TicketId);
+                "RabbitMQ confirmed ticket event {RoutingKey} for ticket {TicketId}.",
+                routingKey,
+                ticketId);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -54,10 +80,11 @@ public sealed class RabbitMqTicketCreatedPublisher(
         {
             logger.LogError(
                 exception,
-                "Could not publish ticket-created event for ticket {TicketId}.",
-                message.TicketId);
+                "Could not publish ticket event {RoutingKey} for ticket {TicketId}.",
+                routingKey,
+                ticketId);
             throw new RabbitMqPublishException(
-                "RabbitMQ did not confirm the ticket-created message.",
+                $"RabbitMQ did not confirm the {routingKey} event.",
                 exception);
         }
         finally
@@ -152,6 +179,17 @@ public sealed class RabbitMqTicketCreatedPublisher(
                 queue: RabbitMqTopology.AssignmentQueue,
                 exchange: RabbitMqTopology.Exchange,
                 routingKey: RabbitMqTopology.TicketCreatedRoutingKey,
+                cancellationToken: cancellationToken);
+            await channel.QueueDeclareAsync(
+                queue: RabbitMqTopology.NotificationQueue,
+                durable: true,
+                exclusive: false,
+                autoDelete: false,
+                cancellationToken: cancellationToken);
+            await channel.QueueBindAsync(
+                queue: RabbitMqTopology.NotificationQueue,
+                exchange: RabbitMqTopology.Exchange,
+                routingKey: RabbitMqTopology.TicketChangedRoutingKey,
                 cancellationToken: cancellationToken);
         }
     }

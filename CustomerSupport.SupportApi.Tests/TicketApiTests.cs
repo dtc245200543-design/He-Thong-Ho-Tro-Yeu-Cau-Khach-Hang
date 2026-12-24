@@ -105,6 +105,12 @@ public sealed class TicketApiTests
         var history = Assert.Single(updated.History);
         Assert.Equal(TicketStatus.Assigned, history.OldStatus);
         Assert.Equal(TicketStatus.InProgress, history.NewStatus);
+        var inProgressEvent = Assert.Single(factory.Publisher.ChangedMessages);
+        Assert.Equal(ticketId, inProgressEvent.TicketId);
+        Assert.Equal(submitterId, inProgressEvent.SubmittedByUserId);
+        Assert.Equal(nameof(TicketStatus.InProgress), inProgressEvent.Status);
+        Assert.Equal(assigneeId, inProgressEvent.AssignedUserId);
+        Assert.Null(inProgressEvent.AssignedGroupId);
 
         using var resolvedResponse = await client.PatchAsJsonAsync(
             $"/tickets/{ticketId}/status",
@@ -116,6 +122,15 @@ public sealed class TicketApiTests
         Assert.NotNull(resolved);
         Assert.Equal(TicketStatus.Resolved, resolved.Status);
         Assert.Equal(2, resolved.History.Count);
+        Assert.Equal(
+            TicketStatus.Resolved.ToString(),
+            factory.Publisher.ChangedMessages[1].Status);
+
+        using var unchangedResponse = await client.PatchAsJsonAsync(
+            $"/tickets/{ticketId}/status",
+            new PatchTicketStatusRequest { Status = "Resolved" });
+        Assert.Equal(HttpStatusCode.OK, unchangedResponse.StatusCode);
+        Assert.Equal(2, factory.Publisher.ChangedMessages.Count);
 
         using var reopenResponse = await client.PatchAsJsonAsync(
             $"/tickets/{ticketId}/status",
@@ -125,6 +140,9 @@ public sealed class TicketApiTests
         Assert.NotNull(reopened);
         Assert.Null(reopened.AssignedUserId);
         Assert.Equal(3, reopened.History.Count);
+        Assert.Equal(TicketStatus.New.ToString(), factory.Publisher.ChangedMessages[2].Status);
+        Assert.Null(factory.Publisher.ChangedMessages[2].AssignedUserId);
+        Assert.Null(factory.Publisher.ChangedMessages[2].AssignedGroupId);
     }
 
     [Fact]
@@ -236,6 +254,29 @@ public sealed class TicketApiTests
             JsonOptions);
         Assert.NotNull(storedTickets);
         Assert.Single(storedTickets);
+    }
+
+    [Fact]
+    public async Task ReturnsServiceUnavailableIfStatusEventPublishingFailsAfterSavingStatus()
+    {
+        var submitterId = Guid.NewGuid();
+        var assigneeId = Guid.NewGuid();
+        var ticketId = Guid.NewGuid();
+        using var factory = new SupportApiFactory(publisherFails: true);
+        await factory.SeedUsersAsync(submitterId, assigneeId);
+        await factory.SeedAssignedTicketAsync(ticketId, submitterId, assigneeId);
+        using var client = factory.CreateClient();
+
+        using var response = await client.PatchAsJsonAsync(
+            $"/tickets/{ticketId}/status",
+            new PatchTicketStatusRequest { Status = "InProgress" });
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        var storedTicket = await client.GetFromJsonAsync<TicketDetailResponse>(
+            $"/tickets/{ticketId}",
+            JsonOptions);
+        Assert.Equal(TicketStatus.InProgress, storedTicket?.Status);
+        Assert.Empty(factory.Publisher.ChangedMessages);
     }
 
     [Fact]

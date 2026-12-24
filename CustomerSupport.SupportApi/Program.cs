@@ -21,7 +21,11 @@ var jwtOptions = JwtOptions.FromValues(
 
 builder.Services.AddDbContext<SupportDbContext>(options =>
     options.UseNpgsql(connectionString));
-builder.Services.AddSingleton<ITicketCreatedPublisher, RabbitMqTicketCreatedPublisher>();
+builder.Services.AddSingleton<RabbitMqTicketEventPublisher>();
+builder.Services.AddSingleton<ITicketCreatedPublisher>(
+    services => services.GetRequiredService<RabbitMqTicketEventPublisher>());
+builder.Services.AddSingleton<ITicketChangedPublisher>(
+    services => services.GetRequiredService<RabbitMqTicketEventPublisher>());
 builder.Services.AddScoped<ITicketService, TicketService>();
 builder.Services.AddSingleton(jwtOptions);
 builder.Services.AddScoped<ClientIdentityService>();

@@ -18,9 +18,9 @@ public sealed class RabbitMqIntegrationTests
                 ["ConnectionStrings:RabbitMq"] = "amqp://127.0.0.1:1/%2f"
             })
             .Build();
-        await using var publisher = new RabbitMqTicketCreatedPublisher(
+        await using var publisher = new RabbitMqTicketEventPublisher(
             configuration,
-            NullLogger<RabbitMqTicketCreatedPublisher>.Instance);
+            NullLogger<RabbitMqTicketEventPublisher>.Instance);
         var message = new TicketCreatedEvent(
             Guid.NewGuid(),
             Guid.NewGuid(),
@@ -62,9 +62,9 @@ public sealed class RabbitMqIntegrationTests
             exchange: RabbitMqTopology.Exchange,
             routingKey: RabbitMqTopology.TicketCreatedRoutingKey);
 
-        await using var publisher = new RabbitMqTicketCreatedPublisher(
+        await using var publisher = new RabbitMqTicketEventPublisher(
             configuration,
-            NullLogger<RabbitMqTicketCreatedPublisher>.Instance);
+            NullLogger<RabbitMqTicketEventPublisher>.Instance);
         var message = new TicketCreatedEvent(
             Guid.NewGuid(),
             Guid.NewGuid(),
